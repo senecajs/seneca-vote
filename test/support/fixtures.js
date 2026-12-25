@@ -1,16 +1,15 @@
-const Assert = require('assert-plus')
-const Faker = require('faker')
-const { yesterday } = require('./helpers')
+const assert = require('node:assert/strict')
+const { randomId, yesterday } = require('./helpers')
 
 class Fixtures {
   static vote(overrides = {}) {
     return {
-      poll_id: Faker.random.alphaNumeric(8),
-      voter_id: Faker.random.alphaNumeric(8),
+      poll_id: randomId(),
+      voter_id: randomId(),
       voter_type: 'sys/user',
       type: eitherOf(['up', 'down']),
-      kind: Faker.random.alphaNumeric(8),
-      code: Faker.random.alphaNumeric(8),
+      kind: randomId(),
+      code: randomId(),
       created_at: yesterday(),
       undone_at: null,
       ...overrides
@@ -19,7 +18,7 @@ class Fixtures {
 
   static poll(overrides = {}) {
     return {
-      title: Faker.lorem.sentence(),
+      title: `Poll ${randomId()}`,
       created_at: new Date(),
       ...overrides
     }
@@ -27,8 +26,8 @@ class Fixtures {
 }
 
 function eitherOf(ary) {
-  Assert.array(ary, 'ary')
-  Assert(ary.length > 0, 'nothing to choose from')
+  assert.ok(Array.isArray(ary), 'ary')
+  assert.ok(ary.length > 0, 'nothing to choose from')
 
   const rand = Math.random() * ary.length
 

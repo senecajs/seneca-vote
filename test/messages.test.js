@@ -1,7 +1,7 @@
-const Assert = require('assert-plus')
+const { describe, it, before } = require('node:test')
+const assert = require('node:assert/strict')
 const Seneca = require('seneca')
-const Entities = require('seneca-entity')
-const SenecaPromisify = require('seneca-promisify')
+const Entities = require('@seneca/entity')
 const SenecaMsgTest = require('seneca-msg-test')
 const Joi = SenecaMsgTest.Joi
 const VotePlugin = require('../')
@@ -9,7 +9,7 @@ const VotePlugin = require('../')
 describe('message tests for general behavior', () => {
   let seneca
 
-  beforeAll(() => {
+  before(() => {
     seneca = makeSeneca()
   })
 
@@ -25,7 +25,7 @@ describe('message tests for general behavior', () => {
 
   let test_spec
 
-  beforeAll(() => {
+  before(() => {
     test_spec = {
       print: false,
       pattern: 'sys:vote',
@@ -105,11 +105,11 @@ describe('message tests for general behavior', () => {
     }
   })
 
-  it('is ok', (done) => {
-    const seneca_under_test = senecaUnderTest(seneca, done)
+  it('is ok', async () => {
+    const seneca_under_test = seneca.test()
     const runMsgTest = SenecaMsgTest(seneca_under_test, test_spec)
 
-    runMsgTest().then(done).catch(done)
+    await runMsgTest()
   })
 })
 
@@ -128,8 +128,7 @@ function upvoteWhenSomeParamsAreMissing() {
   }
 }
 
-function upvoteWhenSuccessful(args = {}) {
-  Assert.object(args, 'args')
+function upvoteWhenSuccessful(args) {
   const poll_id = args.poll_id
 
   return {
@@ -152,8 +151,7 @@ function upvoteWhenSuccessful(args = {}) {
   }
 }
 
-function upvoteWhenClientRequestedToSaveThePollRating(args = {}) {
-  Assert.object(args, 'args')
+function upvoteWhenClientRequestedToSaveThePollRating(args) {
   const poll_id = args.poll_id
 
   return {
@@ -192,8 +190,7 @@ function downvoteWhenSomeParamsAreMissing() {
   }
 }
 
-function downvoteWhenSuccessful(args = {}) {
-  Assert.object(args, 'args')
+function downvoteWhenSuccessful(args) {
   const poll_id = args.poll_id
 
   return {
@@ -216,8 +213,7 @@ function downvoteWhenSuccessful(args = {}) {
   }
 }
 
-function downvoteWhenClientRequestedToSaveThePollRating(args = {}) {
-  Assert.object(args, 'args')
+function downvoteWhenClientRequestedToSaveThePollRating(args) {
   const poll_id = args.poll_id
 
   return {
@@ -256,9 +252,7 @@ function undoWhenSomeParamsAreMissing() {
   }
 }
 
-function undoUpvoteWhenSuccessful(args = {}) {
-  Assert.object(args, 'args')
-
+function undoUpvoteWhenSuccessful(args) {
   const { poll_id, voter_id, vote_kind, vote_code } = args
 
   return {
@@ -281,9 +275,7 @@ function undoUpvoteWhenSuccessful(args = {}) {
   }
 }
 
-function undoDownvoteWhenSuccessful(args = {}) {
-  Assert.object(args, 'args')
-
+function undoDownvoteWhenSuccessful(args) {
   const { poll_id, voter_id, vote_kind, vote_code } = args
 
   return {
@@ -306,8 +298,7 @@ function undoDownvoteWhenSuccessful(args = {}) {
   }
 }
 
-function undoWhenNotPreviouslyVoted(args = {}) {
-  Assert.object(args, 'args')
+function undoWhenNotPreviouslyVoted(args) {
   const { poll_id } = args
 
   return {
@@ -341,8 +332,7 @@ function getPollWhenPollIdParamIsMissing() {
   }
 }
 
-function getPollWhenSuccessful(args = {}) {
-  Assert.object(args, 'args')
+function getPollWhenSuccessful(args) {
   const poll_id = args.poll_id
 
   return {
@@ -383,8 +373,7 @@ function openPollWhenSomeParamsAreMissing() {
   }
 }
 
-function openPollWhenAPollWithTheGivenTitleAlreadyExists(args = {}) {
-  Assert.object(args, 'args')
+function openPollWhenAPollWithTheGivenTitleAlreadyExists(args) {
   const poll_id = args.poll_id
 
   return {
@@ -429,12 +418,5 @@ function openPollWhenAPollWithTheGivenTitleDoesNotExist() {
 }
 
 function makeSeneca() {
-  return Seneca({ log: 'test' })
-    .use(Entities)
-    .use(SenecaPromisify)
-    .use(VotePlugin)
-}
-
-function senecaUnderTest(seneca, cb) {
-  return seneca.test(cb)
+  return Seneca({ log: 'test' }).use(Entities).use(VotePlugin)
 }

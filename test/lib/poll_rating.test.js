@@ -1,8 +1,7 @@
-const Assert = require('assert-plus')
+const { describe, it, beforeEach } = require('node:test')
+const assert = require('node:assert/strict')
 const Seneca = require('seneca')
-const Entities = require('seneca-entity')
-const SenecaPromisify = require('seneca-promisify')
-const Faker = require('faker')
+const Entities = require('@seneca/entity')
 const Fixtures = require('../support/fixtures')
 const PollRating = require('../../lib/poll_rating')
 const { NotFoundError } = require('../../lib/errors')
@@ -13,7 +12,6 @@ describe('PollRating service', () => {
   beforeEach(() => {
     seneca = Seneca({ log: 'test' })
       .use(Entities)
-      .use(SenecaPromisify)
   })
 
   function senecaUnderTest(seneca, cb) {
@@ -50,7 +48,7 @@ describe('PollRating service', () => {
       })
 
       describe('requested vote kind does not match the one specified in the plugin options', () => {
-        it('does not save the rating', done => {
+        it('does not save the rating', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const rating = 37
@@ -62,9 +60,9 @@ describe('PollRating service', () => {
             options
           )
             .then(async () => {
-              const poll = await seneca.make('sys/poll').load$(poll_id)
+              const poll = await seneca.entity('sys/poll').load$(poll_id)
 
-              expect(save_to_field in poll).toEqual(false)
+              assert.equal(save_to_field in poll, false)
 
               return done()
             })
@@ -73,7 +71,7 @@ describe('PollRating service', () => {
       })
 
       describe('requested vote code does not match the one specified in the plugin options', () => {
-        it('does not save the rating', done => {
+        it('does not save the rating', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const rating = 37
@@ -85,9 +83,9 @@ describe('PollRating service', () => {
             options
           )
             .then(async () => {
-              const poll = await seneca.make('sys/poll').load$(poll_id)
+              const poll = await seneca.entity('sys/poll').load$(poll_id)
 
-              expect(save_to_field in poll).toEqual(false)
+              assert.equal(save_to_field in poll, false)
 
               return done()
             })
@@ -106,7 +104,7 @@ describe('PollRating service', () => {
           vote_id = vote.id
         })
 
-        it('does not save the rating', done => {
+        it('does not save the rating', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const rating = 37
@@ -118,9 +116,9 @@ describe('PollRating service', () => {
             options
           )
             .then(async () => {
-              const vote = await seneca.make('sys/vote').load$(vote_id)
+              const vote = await seneca.entity('sys/vote').load$(vote_id)
 
-              expect(save_to_field in vote).toEqual(false)
+              assert.equal(save_to_field in vote, false)
 
               return done()
             })
@@ -141,7 +139,7 @@ describe('PollRating service', () => {
           }
         }
 
-        it('does not save the rating', done => {
+        it('does not save the rating', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const rating = 37
@@ -153,8 +151,8 @@ describe('PollRating service', () => {
             options
           )
             .then(async () => {
-              const poll = await seneca.make('sys/poll').load$(poll_id)
-              expect(save_to_field in poll).toEqual(false)
+              const poll = await seneca.entity('sys/poll').load$(poll_id)
+              assert.equal(save_to_field in poll, false)
 
               return done()
             })
@@ -163,7 +161,7 @@ describe('PollRating service', () => {
       })
 
       describe('both kind and code match, and the entity exists', () => {
-        it('saves the rating to the entity', done => {
+        it('saves the rating to the entity', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const rating = 37
@@ -175,9 +173,9 @@ describe('PollRating service', () => {
             options
           )
             .then(async () => {
-              const poll = await seneca.make('sys/poll').load$(poll_id)
+              const poll = await seneca.entity('sys/poll').load$(poll_id)
 
-              expect(poll[save_to_field]).toEqual(rating)
+              assert.equal(poll[save_to_field], rating)
 
               return done()
             })
@@ -187,7 +185,7 @@ describe('PollRating service', () => {
     })
 
     describe('when an entity with the given id does not exist', () => {
-      it('throws an error', done => {
+      it('throws an error', (_t, done) => {
         const seneca_under_test = senecaUnderTest(seneca, done)
 
         const rating = 37
@@ -203,7 +201,7 @@ describe('PollRating service', () => {
           })
           .catch(err => {
             if (err instanceof NotFoundError) {
-              expect(err.message).toEqual('sys/poll')
+              assert.equal(err.message, 'sys/poll')
               return done()
             }
 
@@ -213,4 +211,3 @@ describe('PollRating service', () => {
     })
   })
 })
-

@@ -1,9 +1,10 @@
-const Assert = require('assert-plus')
+const { describe, it, beforeEach } = require('node:test')
+const assert = require('node:assert/strict')
+const { isDate } = require('node:util').types
 const Seneca = require('seneca')
-const Entities = require('seneca-entity')
-const SenecaPromisify = require('seneca-promisify')
+const Entities = require('@seneca/entity')
 const VotePlugin = require('../../')
-const MemStore = require('seneca-mem-store')
+const MemStore = require('@seneca/mem-store')
 
 describe('the OpenPoll action', () => {
   let seneca
@@ -12,12 +13,9 @@ describe('the OpenPoll action', () => {
     seneca = makeSeneca()
   })
 
-  function makeSeneca(args = {}) {
-    Assert.object(args, 'args')
-
+  function makeSeneca() {
     return Seneca({ log: 'test' })
       .use(Entities)
-      .use(SenecaPromisify)
       .use(VotePlugin)
       .use(MemStore)
   }
@@ -43,14 +41,14 @@ describe('the OpenPoll action', () => {
   }
 
   describe('when the fields parameter is missing from the message', () => {
-    it('responds with a validation error', done => {
+    it('responds with a validation error', (_t, done) => {
       messageOpenPoll(
         senecaUnderTest(seneca, done),
 
         {}
       )
         .then(result => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: false,
             why: 'invalid-field',
             details: {
@@ -66,14 +64,14 @@ describe('the OpenPoll action', () => {
   })
 
   describe('when the poll title parameter is missing from the message', () => {
-    it('responds with a validation error', done => {
+    it('responds with a validation error', (_t, done) => {
       messageOpenPoll(
         senecaUnderTest(seneca, done),
 
         { fields: {} }
       )
         .then(result => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: false,
             why: 'invalid-field',
             details: {
@@ -92,27 +90,32 @@ describe('the OpenPoll action', () => {
     const poll_title = 'Dolor Sit Amet'
 
     describe('normally', () => {
-      it('creates a new poll with the given title', done => {
+      it('creates a new poll with the given title', (_t, done) => {
         const seneca_under_test = senecaUnderTest(seneca, done)
 
         countPolls(seneca_under_test)
           .then(num_polls_initially => {
-            Assert.strictEqual(0, num_polls_initially)
+            assert.equal(num_polls_initially, 0)
           })
           .then(() => messageOpenPoll(
             seneca_under_test,
             { fields: { title: poll_title } }
           ))
           .then(async (result) => {
-            expect(await countPolls(seneca_under_test)).toEqual(1)
+            assert.equal(await countPolls(seneca_under_test), 1)
 
-            expect(result).toEqual({
+            const { id, created_at } = result.data.poll
+
+            assert.equal(typeof id, 'string')
+            assert.ok(isDate(created_at))
+
+            assert.deepEqual(result, {
               ok: true,
               data: {
                 poll: {
-                  id: jasmine.any(String),
+                  id,
                   title: poll_title,
-                  created_at: jasmine.any(Date),
+                  created_at,
                   updated_at: null
                 }
               }
@@ -129,7 +132,7 @@ describe('the OpenPoll action', () => {
         const seneca = args.seneca
         const num_calls = args.num_calls
 
-        Assert(num_calls >= 0, 'num_calls')
+        assert.ok(num_calls >= 0, 'num_calls')
 
         return new Promise((resolve, _reject) => {
           let cur_ncalls
@@ -164,17 +167,17 @@ describe('the OpenPoll action', () => {
         seneca = makeSeneca()
       })
 
-      it('does not result in a race condition', done => {
+      it('does not result in a race condition', (_t, done) => {
         const seneca_under_test = senecaUnderTest(seneca, done)
         const num_calls = 3
 
         countPolls(seneca_under_test)
           .then(num_polls_initially => {
-            Assert.strictEqual(0, num_polls_initially)
+            assert.equal(num_polls_initially, 0)
           })
-          .then(() => bombardOpenPolls({ seneca, num_calls }))
+          .then(() => bombardOpenPolls({ seneca, num_calls }, done))
           .then(async () => {
-            expect(await countPolls(seneca_under_test)).toEqual(1)
+            assert.equal(await countPolls(seneca_under_test), 1)
 
             return done()
           })
@@ -204,27 +207,32 @@ describe('the OpenPoll action', () => {
       poll_id = poll.id
     })
 
-    it('creates a new poll with the given title', done => {
+    it('creates a new poll with the given title', (_t, done) => {
       const seneca_under_test = senecaUnderTest(seneca, done)
 
       countPolls(seneca_under_test)
         .then(num_polls_initially => {
-          Assert.strictEqual(1, num_polls_initially)
+          assert.equal(num_polls_initially, 1)
         })
         .then(() => messageOpenPoll(
           seneca_under_test,
           { fields: { title: poll_title } }
         ))
         .then(async (result) => {
-          expect(await countPolls(seneca_under_test)).toEqual(1)
+          assert.equal(await countPolls(seneca_under_test), 1)
 
-          expect(result).toEqual({
+          const { id, created_at } = result.data.poll
+
+            assert.equal(typeof id, 'string')
+            assert.ok(isDate(created_at))
+
+            assert.deepEqual(result, {
             ok: true,
             data: {
               poll: {
                 id: poll_id,
                 title: poll_title,
-                created_at: jasmine.any(Date),
+                created_at,
                 updated_at: null
               }
             }
@@ -236,4 +244,3 @@ describe('the OpenPoll action', () => {
     })
   })
 })
-

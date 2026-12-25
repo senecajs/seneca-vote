@@ -15,14 +15,57 @@
 ## Install
 
 ```sh
-npm install @seneca/vote
+npm install seneca@^4 @seneca/entity @seneca/vote
 ```
+
+Needs Seneca 4, `@seneca/entity` 29 and Node.js 24 or later.
 
 ## Quick Example
 
+Polls and votes are stored as `sys/poll` and `sys/vote` entities, so load
+`@seneca/entity` first. It keeps entities in memory unless you add a store.
+
 ```js
-require('seneca')()
-  .use('@seneca/vote')
+const Seneca = require('seneca')
+
+async function run() {
+  const seneca = Seneca()
+    .use('@seneca/entity')
+    .use('@seneca/vote', {
+      dependents: {
+        // Save the rating of `red`, `mars` votes to the `rating` field.
+        red: { mars: { totals: { 'sys/poll': { field: 'rating' } } } }
+      }
+    })
+
+  await seneca.ready()
+
+  const opened = await seneca.post('sys:vote,open:poll', {
+    fields: { title: 'Favorite planet' }
+  })
+
+  const poll_id = opened.data.poll.id
+
+  const voted = await seneca.post('sys:vote,vote:up', {
+    fields: {
+      poll_id,
+      voter_id: 'alice',
+      voter_type: 'sys/user',
+      kind: 'red',
+      code: 'mars'
+    },
+    dependents: { 'sys/poll': poll_id }
+  })
+
+  console.log(voted.data.poll_stats)
+  // { num_upvotes: 1, num_downvotes: 0, num_total: 1 }
+
+  const found = await seneca.post('sys:vote,get:poll', { poll_id })
+
+  console.log(found.data.poll.rating) // 1
+}
+
+run()
 ```
 
 ## More Examples
@@ -47,19 +90,16 @@ If you're using this module and need help, you can:
 
 The following Seneca plugins must be plugged in before this plugin
 can be used:  
-- seneca-entity
-- seneca-promisify
+- @seneca/entity
 
 Normally, your code would look like this:
 ```js
 const Seneca = require('seneca')
-const Entities = require('seneca-entity')
-const SenecaPromisify = require('seneca-promisify')
+const Entities = require('@seneca/entity')
 const VotePlugin = require('@seneca/vote')
 
 Seneca()
   .use(Entities)
-  .use(SenecaPromisify)
   .use(VotePlugin)
 ```
 
