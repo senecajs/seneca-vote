@@ -1,31 +1,31 @@
-const Assert = require('assert-plus')
+const { describe, it } = require('node:test')
+const assert = require('node:assert/strict')
+const { valid } = require('seneca')
 const Shapes = require('../../lib/shapes')
+const { ValidationError } = require('../../lib/errors')
 
 describe('match', () => {
-  it('accepts an async buildSchema function arg', async () => {
-    try {
-      await Shapes.match(async (joi) => joi.number(), 'abc')
-    } catch (err) {
-      expect(err.message).toEqual('"value" must be a number')
-      return
-    }
+  it('accepts an async buildShape function arg', async () => {
+    await assert.rejects(Shapes.match(valid, async () => Number, 'abc'), (err) => {
+      assert.ok(err instanceof Shapes.MismatchError)
+      assert.match(err.message, /string "abc" .* not of type number/)
+      return true
+    })
 
-    Assert.fail('Expected an error')
+    assert.equal(await Shapes.match(valid, async () => Number, 1), 1)
   })
 })
 
 describe('makeValidator', () => {
   it('can make async validators', async () => {
-    const validate = Shapes.makeValidator(async (joi) => joi.number())
+    const validate = Shapes.makeValidator(valid, async () => Number)
 
-    try {
-      await validate('abc')
-    } catch (err) {
-      expect(err.message).toEqual('"value" must be a number')
-      return
-    }
+    await assert.rejects(validate('abc'), (err) => {
+      assert.ok(err instanceof ValidationError)
+      assert.match(err.message, /string "abc" .* not of type number/)
+      return true
+    })
 
-    Assert.fail('Expected an error')
+    assert.equal(await validate(1), 1)
   })
 })
-

@@ -1,13 +1,16 @@
-const Assert = require('assert-plus')
+const { describe, it, beforeEach, afterEach, mock } = require('node:test')
+const assert = require('node:assert/strict')
+const { isDate } = require('node:util').types
 const Seneca = require('seneca')
-const Entities = require('seneca-entity')
-const SenecaPromisify = require('seneca-promisify')
+const Entities = require('@seneca/entity')
 const { yesterday } = require('../support/helpers')
 const Fixtures = require('../support/fixtures')
 const VotePlugin = require('../../')
 const PollRating = require('../../lib/poll_rating')
 
 describe('the CastVote action', () => {
+  afterEach(() => mock.restoreAll())
+
   const seneca = makeSeneca()
 
   beforeEach(() => clearStore(seneca))
@@ -29,7 +32,6 @@ describe('the CastVote action', () => {
 
     return Seneca({ log: 'test' })
       .use(Entities)
-      .use(SenecaPromisify)
       .use(VotePlugin, vote_plugin_opts)
   }
 
@@ -65,7 +67,7 @@ describe('the CastVote action', () => {
 
   describe('upvoting', () => {
     describe('when the "fields" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields
@@ -75,7 +77,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -91,7 +93,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the "poll_id" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields.poll_id
@@ -101,7 +103,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -117,7 +119,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the "voter_id" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields.voter_id
@@ -127,7 +129,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -143,7 +145,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the "voter_type" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields.voter_type
@@ -153,7 +155,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -169,7 +171,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the specified "voter_type" is not supported', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         params.fields.voter_type = 'foobar'
@@ -179,7 +181,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -195,15 +197,14 @@ describe('the CastVote action', () => {
     })
 
     describe('when the poll does not exist', () => {
-      it('fails with an error', done => {
+      it('fails with an error', (_t, done) => {
         const seneca_under_test = senecaUnderTest(seneca, done)
 
 
         let failed = false
 
-        spyOn(seneca_under_test, 'fail')
-          .withArgs('not_found', { what: 'poll' })
-          .and.callFake((..._args) => {
+        mock.method(seneca_under_test, 'fail', (...args) => {
+            assert.deepEqual(args, ['not_found', { what: 'poll' }])
             failed = true
           })
 
@@ -214,7 +215,7 @@ describe('the CastVote action', () => {
 
         countPolls(seneca_under_test)
           .then(num_polls_initially => {
-            Assert.strictEqual(0, num_polls_initially)
+            assert.equal(num_polls_initially, 0)
           })
           .then(() => messageUpVote(
             seneca_under_test,
@@ -225,7 +226,7 @@ describe('the CastVote action', () => {
               return done(new Error('Expected seneca to fail with an error.'))
             }
 
-            expect(await countVotes(seneca_under_test)).toEqual(0)
+            assert.equal(await countVotes(seneca_under_test), 0)
 
             return done()
           })
@@ -246,19 +247,18 @@ describe('the CastVote action', () => {
 
       beforeEach(async () => {
         const num_polls_initially = await countPolls(seneca)
-        Assert.strictEqual(1, num_polls_initially)
+        assert.equal(num_polls_initially, 1)
       })
 
       describe('when the voter has already upvoted on this poll', () => {
         const now = new Date()
 
         beforeEach(() => {
-          jasmine.clock().install()
-          jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
         })
 
         afterEach(() => {
-          jasmine.clock().uninstall()
+          mock.timers.reset()
         })
 
 
@@ -279,7 +279,7 @@ describe('the CastVote action', () => {
             .save$()
         })
 
-        it('creates a new downvote, the existing upvote is considered a "tombstone"', done => {
+        it('creates a new downvote, the existing upvote is considered a "tombstone"', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const params = validParams()
@@ -289,43 +289,43 @@ describe('the CastVote action', () => {
 
           countVotes(seneca_under_test)
             .then(num_votes_initially => {
-              Assert.strictEqual(1, num_votes_initially)
+              assert.equal(num_votes_initially, 1)
             })
             .then(() => messageUpVote(
               seneca_under_test,
               params
             ))
             .then(async (result) => {
-              expect(result).toEqual({
+              assert.deepEqual(result, {
                 ok: true,
                 data: {
                   poll_stats: { num_upvotes: 1, num_downvotes: 0, num_total: 1 }
                 }
               })
 
-              expect(await countVotes(seneca)).toEqual(2)
+              assert.equal(await countVotes(seneca), 2)
 
 
               const vote = await seneca.entity('sys/vote')
                 .load$({ type: 'up', created_at: now })
 
-              expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'up'
-              }))
+              })
 
 
               const older_vote = await seneca.entity('sys/vote')
                 .load$({ type: 'up', created_at: yesterday(now) })
 
-              expect(older_vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(older_vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'up'
-              }))
+              })
 
 
               return done()
@@ -338,12 +338,11 @@ describe('the CastVote action', () => {
         const now = new Date()
 
         beforeEach(() => {
-          jasmine.clock().install()
-          jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
         })
 
         afterEach(() => {
-          jasmine.clock().uninstall()
+          mock.timers.reset()
         })
 
 
@@ -366,7 +365,7 @@ describe('the CastVote action', () => {
           vote_id = vote.id
         })
 
-        it('creates a new upvote, the existing downvote is considered a "tombstone"', done => {
+        it('creates a new upvote, the existing downvote is considered a "tombstone"', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const params = validParams()
@@ -376,45 +375,45 @@ describe('the CastVote action', () => {
 
           countVotes(seneca_under_test)
             .then(num_votes_initially => {
-              Assert.strictEqual(1, num_votes_initially)
+              assert.equal(num_votes_initially, 1)
             })
             .then(() => messageUpVote(
               seneca_under_test,
               params
             ))
             .then(async (result) => {
-              expect(result).toEqual({
+              assert.deepEqual(result, {
                 ok: true,
                 data: {
                   poll_stats: { num_upvotes: 1, num_downvotes: 0, num_total: 1 }
                 }
               })
 
-              expect(await countVotes(seneca)).toEqual(2)
+              assert.equal(await countVotes(seneca), 2)
 
 
               const vote = await seneca.entity('sys/vote')
                 .load$({ type: 'up' })
 
-              expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'up',
                 created_at: now
-              }))
+              })
 
 
               const older_vote = await seneca.entity('sys/vote')
                 .load$({ type: 'down' })
 
-              expect(older_vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(older_vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'down',
                 created_at: yesterday(now)
-              }))
+              })
 
 
               return done()
@@ -424,7 +423,7 @@ describe('the CastVote action', () => {
       })
 
       describe('when the voter is upvoting on this poll for the first time', () => {
-        it('casts a new upvote', done => {
+        it('casts a new upvote', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const params = validParams()
@@ -435,36 +434,44 @@ describe('the CastVote action', () => {
 
           countVotes(seneca_under_test)
             .then(num_votes_initially => {
-              Assert.strictEqual(0, num_votes_initially)
+              assert.equal(num_votes_initially, 0)
             })
             .then(() => messageUpVote(
               seneca_under_test,
               params
             ))
             .then(async (result) => {
-              expect(result).toEqual({
+              assert.deepEqual(result, {
                 ok: true,
                 data: {
                   poll_stats: { num_upvotes: 1, num_downvotes: 0, num_total: 1 }
                 }
               })
 
-              expect(await countVotes(seneca)).toEqual(1)
+              assert.equal(await countVotes(seneca), 1)
 
               const vote = await seneca.entity('sys/vote').load$({ poll_id })
-              Assert.object(vote, 'vote')
+              assert.ok(vote, 'vote')
 
-              expect(vote.entity$).toEqual('-/sys/vote')
+              assert.equal(vote.entity$, '-/sys/vote')
 
-              expect(vote.data$(false)).toEqual({
-                id: jasmine.any(String),
+              const vote_data = vote.data$(false)
+              const { id, kind, code, created_at } = vote_data
+
+              assert.equal(typeof id, 'string')
+              assert.equal(typeof kind, 'string')
+              assert.equal(typeof code, 'string')
+              assert.ok(isDate(created_at))
+
+              assert.deepEqual(vote_data, {
+                id,
                 type: 'up',
                 poll_id,
                 voter_id,
                 voter_type: 'sys/user',
-                kind: jasmine.any(String),
-                code: jasmine.any(String),
-                created_at: jasmine.any(Date),
+                kind,
+                code,
+                created_at,
                 undone_at: null
               })
 
@@ -503,14 +510,13 @@ describe('the CastVote action', () => {
         beforeEach(() => {
           const denormalizeToEntities = PollRating.denormalizeToEntities
 
-          spyOn(PollRating, 'denormalizeToEntities').and.callFake((...args) => {
-            expect(args.length > 0).toEqual(true)
+          mock.method(PollRating, 'denormalizeToEntities', (...args) => {
+            assert.equal(args.length > 0, true)
 
 
             const plugin_opts_arg = args[args.length - 1]
 
-            expect(plugin_opts_arg)
-              .toEqual(jasmine.objectContaining(vote_plugin_opts))
+            assert.partialDeepStrictEqual(plugin_opts_arg, vote_plugin_opts)
 
 
             return denormalizeToEntities(...args)
@@ -541,7 +547,7 @@ describe('the CastVote action', () => {
 
 
         describe('normally', () => {
-          it('delegates the poll-rating-saving-logic to another utility', done => {
+          it('delegates the poll-rating-saving-logic to another utility', (_t, done) => {
             const seneca_under_test = senecaUnderTest(seneca, done)
 
 
@@ -556,11 +562,11 @@ describe('the CastVote action', () => {
 
             messageUpVote(seneca_under_test, params)
               .then(async (result) => {
-                expect(result.ok).toEqual(true)
-                expect(PollRating.denormalizeToEntities).toHaveBeenCalled()
+                assert.equal(result.ok, true)
+                assert.ok(0 < PollRating.denormalizeToEntities.mock.callCount())
 
-                const poll = await seneca.make('sys/poll').load$(save_to_poll_id)
-                expect(save_to_field in poll).toEqual(true)
+                const poll = await seneca.entity('sys/poll').load$(save_to_poll_id)
+                assert.equal(save_to_field in poll, true)
 
                 return done()
               })
@@ -569,7 +575,7 @@ describe('the CastVote action', () => {
         })
 
         describe('when no entity with a given id exists', () => {
-          it('responds with an error', done => {
+          it('responds with an error', (_t, done) => {
             const seneca_under_test = senecaUnderTest(seneca, done)
 
             const params = validParams({
@@ -582,13 +588,13 @@ describe('the CastVote action', () => {
 
             messageUpVote(seneca_under_test, params)
               .then(async (result) => {
-                expect(result).toEqual({
+                assert.deepEqual(result, {
                   ok: false,
                   why: 'not-found',
                   details: { what: 'sys/poll' }
                 })
 
-                expect(PollRating.denormalizeToEntities).toHaveBeenCalled()
+                assert.ok(0 < PollRating.denormalizeToEntities.mock.callCount())
 
                 return done()
               })
@@ -597,7 +603,7 @@ describe('the CastVote action', () => {
         })
 
         describe('when the given entity id is null', () => {
-          it('responds with an error', done => {
+          it('responds with an error', (_t, done) => {
             const seneca_under_test = senecaUnderTest(seneca, done)
 
             const params = validParams({
@@ -610,7 +616,7 @@ describe('the CastVote action', () => {
 
             messageUpVote(seneca_under_test, params)
               .then(async (result) => {
-                expect(result).toEqual({
+                assert.deepEqual(result, {
                   ok: false,
                   why: 'invalid-field',
                   details: {
@@ -619,7 +625,7 @@ describe('the CastVote action', () => {
                   }
                 })
 
-                expect(PollRating.denormalizeToEntities).not.toHaveBeenCalled()
+                assert.equal(PollRating.denormalizeToEntities.mock.callCount(), 0)
 
                 return done()
               })
@@ -641,7 +647,7 @@ describe('the CastVote action', () => {
 
 
         beforeEach(() => {
-          spyOn(PollRating, 'denormalizeToEntities').and.callThrough()
+          mock.method(PollRating, 'denormalizeToEntities')
         })
 
 
@@ -667,7 +673,7 @@ describe('the CastVote action', () => {
         })
 
 
-        it('ignores the request to denormalize', done => {
+        it('ignores the request to denormalize', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
 
@@ -682,11 +688,11 @@ describe('the CastVote action', () => {
 
           messageUpVote(seneca_under_test, params)
             .then(async (result) => {
-              expect(result.ok).toEqual(true)
-              expect(PollRating.denormalizeToEntities).toHaveBeenCalled()
+              assert.equal(result.ok, true)
+              assert.ok(0 < PollRating.denormalizeToEntities.mock.callCount())
 
-              const poll = await seneca.make('sys/poll').load$(save_to_poll_id)
-              expect(save_to_field in poll).toEqual(false)
+              const poll = await seneca.entity('sys/poll').load$(save_to_poll_id)
+              assert.equal(save_to_field in poll, false)
 
               return done()
             })
@@ -698,7 +704,7 @@ describe('the CastVote action', () => {
 
   describe('downvoting', () => {
     describe('when the "fields" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields
@@ -708,7 +714,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -724,7 +730,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the "poll_id" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields.poll_id
@@ -734,7 +740,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -750,7 +756,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the "voter_id" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields.voter_id
@@ -760,7 +766,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -776,7 +782,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the "voter_type" parameter is missing', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         delete params.fields.voter_type
@@ -786,7 +792,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -802,7 +808,7 @@ describe('the CastVote action', () => {
     })
 
     describe('when the specified "voter_type" is not supported', () => {
-      it('responds with a validation error', done => {
+      it('responds with a validation error', (_t, done) => {
         const params = validParams()
 
         params.fields.voter_type = 'foobar'
@@ -812,7 +818,7 @@ describe('the CastVote action', () => {
           params
         )
           .then(result => {
-            expect(result).toEqual({
+            assert.deepEqual(result, {
               ok: false,
               why: 'invalid-field',
               details: {
@@ -828,15 +834,14 @@ describe('the CastVote action', () => {
     })
 
     describe('when the poll does not exist', () => {
-      it('fails with an error', done => {
+      it('fails with an error', (_t, done) => {
         const seneca_under_test = senecaUnderTest(seneca, done)
 
 
         let failed = false
 
-        spyOn(seneca_under_test, 'fail')
-          .withArgs('not_found', { what: 'poll' })
-          .and.callFake((..._args) => {
+        mock.method(seneca_under_test, 'fail', (...args) => {
+            assert.deepEqual(args, ['not_found', { what: 'poll' }])
             failed = true
           })
 
@@ -847,7 +852,7 @@ describe('the CastVote action', () => {
 
         countPolls(seneca_under_test)
           .then(num_polls_initially => {
-            Assert.strictEqual(0, num_polls_initially)
+            assert.equal(num_polls_initially, 0)
           })
           .then(() => messageDownVote(
             seneca_under_test,
@@ -858,7 +863,7 @@ describe('the CastVote action', () => {
               return done(new Error('Expected seneca to fail with an error.'))
             }
 
-            expect(await countVotes(seneca_under_test)).toEqual(0)
+            assert.equal(await countVotes(seneca_under_test), 0)
 
             return done()
           })
@@ -879,19 +884,18 @@ describe('the CastVote action', () => {
 
       beforeEach(async () => {
         const num_polls_initially = await countPolls(seneca)
-        Assert.strictEqual(1, num_polls_initially)
+        assert.equal(num_polls_initially, 1)
       })
 
       describe('when the voter has already downvoted on this poll', () => {
         const now = new Date()
 
         beforeEach(() => {
-          jasmine.clock().install()
-          jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
         })
 
         afterEach(() => {
-          jasmine.clock().uninstall()
+          mock.timers.reset()
         })
 
 
@@ -914,7 +918,7 @@ describe('the CastVote action', () => {
           vote_id = vote.id
         })
 
-        it('creates a new downvote, the existing downvote is considered a "tombstone"', done => {
+        it('creates a new downvote, the existing downvote is considered a "tombstone"', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const params = validParams()
@@ -924,43 +928,43 @@ describe('the CastVote action', () => {
 
           countVotes(seneca_under_test)
             .then(num_votes_initially => {
-              Assert.strictEqual(1, num_votes_initially)
+              assert.equal(num_votes_initially, 1)
             })
             .then(() => messageDownVote(
               seneca_under_test,
               params
             ))
             .then(async (result) => {
-              expect(result).toEqual({
+              assert.deepEqual(result, {
                 ok: true,
                 data: {
                   poll_stats: { num_upvotes: 0, num_downvotes: 1, num_total: 0 }
                 }
               })
 
-              expect(await countVotes(seneca)).toEqual(2)
+              assert.equal(await countVotes(seneca), 2)
 
 
               const vote = await seneca.entity('sys/vote')
                 .load$({ type: 'down', created_at: now })
 
-              expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'down'
-              }))
+              })
 
 
               const older_vote = await seneca.entity('sys/vote')
                 .load$({ type: 'down', created_at: yesterday(now) })
 
-              expect(older_vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(older_vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'down'
-              }))
+              })
 
 
               return done()
@@ -973,12 +977,11 @@ describe('the CastVote action', () => {
         const now = new Date()
 
         beforeEach(() => {
-          jasmine.clock().install()
-          jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
         })
 
         afterEach(() => {
-          jasmine.clock().uninstall()
+          mock.timers.reset()
         })
 
 
@@ -999,7 +1002,7 @@ describe('the CastVote action', () => {
             .save$()
         })
 
-        it('creates a new downvote, the existing upvote is considered a "tombstone"', done => {
+        it('creates a new downvote, the existing upvote is considered a "tombstone"', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const params = validParams()
@@ -1009,45 +1012,45 @@ describe('the CastVote action', () => {
 
           countVotes(seneca_under_test)
             .then(num_votes_initially => {
-              Assert.strictEqual(1, num_votes_initially)
+              assert.equal(num_votes_initially, 1)
             })
             .then(() => messageDownVote(
               seneca_under_test,
               params
             ))
             .then(async (result) => {
-              expect(result).toEqual({
+              assert.deepEqual(result, {
                 ok: true,
                 data: {
                   poll_stats: { num_upvotes: 0, num_downvotes: 1, num_total: 0 }
                 }
               })
 
-              expect(await countVotes(seneca)).toEqual(2)
+              assert.equal(await countVotes(seneca), 2)
 
 
               const vote = await seneca.entity('sys/vote')
                 .load$({ type: 'down' })
 
-              expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'down',
                 created_at: now
-              }))
+              })
 
 
               const older_vote = await seneca.entity('sys/vote')
                 .load$({ type: 'up' })
 
-              expect(older_vote.data$(false)).toEqual(jasmine.objectContaining({
+              assert.partialDeepStrictEqual(older_vote.data$(false), {
                 poll_id,
                 voter_id,
                 voter_type,
                 type: 'up',
                 created_at: yesterday(now)
-              }))
+              })
 
 
               return done()
@@ -1057,7 +1060,7 @@ describe('the CastVote action', () => {
       })
 
       describe('when the voter is downvoting on this poll for the first time', () => {
-        it('casts a new downvote', done => {
+        it('casts a new downvote', (_t, done) => {
           const seneca_under_test = senecaUnderTest(seneca, done)
 
           const params = validParams()
@@ -1068,36 +1071,44 @@ describe('the CastVote action', () => {
 
           countVotes(seneca_under_test)
             .then(num_votes_initially => {
-              Assert.strictEqual(0, num_votes_initially)
+              assert.equal(num_votes_initially, 0)
             })
             .then(() => messageDownVote(
               seneca_under_test,
               params
             ))
             .then(async (result) => {
-              expect(result).toEqual({
+              assert.deepEqual(result, {
                 ok: true,
                 data: {
                   poll_stats: { num_upvotes: 0, num_downvotes: 1, num_total: 0 }
                 }
               })
 
-              expect(await countVotes(seneca)).toEqual(1)
+              assert.equal(await countVotes(seneca), 1)
 
               const vote = await seneca.entity('sys/vote').load$({ poll_id })
-              Assert.object(vote, 'vote')
+              assert.ok(vote, 'vote')
 
-              expect(vote.entity$).toEqual('-/sys/vote')
+              assert.equal(vote.entity$, '-/sys/vote')
 
-              expect(vote.data$(false)).toEqual({
-                id: jasmine.any(String),
+              const vote_data = vote.data$(false)
+              const { id, kind, code, created_at } = vote_data
+
+              assert.equal(typeof id, 'string')
+              assert.equal(typeof kind, 'string')
+              assert.equal(typeof code, 'string')
+              assert.ok(isDate(created_at))
+
+              assert.deepEqual(vote_data, {
+                id,
                 type: 'down',
                 poll_id,
                 voter_id,
                 voter_type: 'sys/user',
-                kind: jasmine.any(String),
-                code: jasmine.any(String),
-                created_at: jasmine.any(Date),
+                kind,
+                code,
+                created_at,
                 undone_at: null
               })
 
@@ -1110,27 +1121,27 @@ describe('the CastVote action', () => {
   })
 
   describe('trying to undo a vote when not previously voted', () => {
-    it('succeeds but does nothing', done => {
+    it('succeeds but does nothing', (_t, done) => {
       const seneca_under_test = senecaUnderTest(seneca, done)
       const params = validParams()
 
       countVotes(seneca_under_test)
         .then(num_votes_initially => {
-          Assert.strictEqual(0, num_votes_initially)
+          assert.equal(num_votes_initially, 0)
         })
         .then(() => messageUndoVote(
           seneca_under_test,
           params
         ))
         .then(async (result) => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: true,
             data: {
               poll_stats: { num_upvotes: 0, num_downvotes: 0, num_total: 0 }
             }
           })
 
-          expect(await countVotes(seneca)).toEqual(0)
+          assert.equal(await countVotes(seneca), 0)
 
           return done()
         })
@@ -1142,12 +1153,11 @@ describe('the CastVote action', () => {
     const now = new Date()
 
     beforeEach(() => {
-      jasmine.clock().install()
-      jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
     })
 
     afterEach(() => {
-      jasmine.clock().uninstall()
+      mock.timers.reset()
     })
 
 
@@ -1181,7 +1191,7 @@ describe('the CastVote action', () => {
     beforeEach(userUpvotesAnotherPollOnce)
 
 
-    it("succeeds but does not undo the voter's other vote", done => {
+    it("succeeds but does not undo the voter's other vote", (_t, done) => {
       const seneca_under_test = senecaUnderTest(seneca, done)
 
       const params = validParams()
@@ -1193,33 +1203,33 @@ describe('the CastVote action', () => {
 
       countVotes(seneca_under_test)
         .then(num_votes_initially => {
-          Assert.strictEqual(1, num_votes_initially)
+          assert.equal(num_votes_initially, 1)
         })
         .then(() => messageUndoVote(
           seneca_under_test,
           params
         ))
         .then(async (result) => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: true,
             data: {
               poll_stats: { num_upvotes: 0, num_downvotes: 0, num_total: 0 }
             }
           })
 
-          expect(await countVotes(seneca)).toEqual(1)
+          assert.equal(await countVotes(seneca), 1)
 
 
           const [vote] = await seneca.entity('sys/vote')
             .list$({})
 
-          expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+          assert.partialDeepStrictEqual(vote.data$(false), {
             poll_id: another_poll_id,
             voter_id,
             voter_type,
             type: 'up',
             undone_at: null
-          }))
+          })
 
           return done()
         })
@@ -1245,12 +1255,11 @@ describe('the CastVote action', () => {
     const now = new Date()
 
     beforeEach(() => {
-      jasmine.clock().install()
-      jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
     })
 
     afterEach(() => {
-      jasmine.clock().uninstall()
+      mock.timers.reset()
     })
 
 
@@ -1273,7 +1282,7 @@ describe('the CastVote action', () => {
 
     beforeEach(anotherUserUpvotesOnce)
 
-    it('does nothing', done => {
+    it('does nothing', (_t, done) => {
       const seneca_under_test = senecaUnderTest(seneca, done)
 
       const params = validParams()
@@ -1285,33 +1294,33 @@ describe('the CastVote action', () => {
 
       countVotes(seneca_under_test)
         .then(num_votes_initially => {
-          Assert.strictEqual(1, num_votes_initially)
+          assert.equal(num_votes_initially, 1)
         })
         .then(() => messageUndoVote(
           seneca_under_test,
           params
         ))
         .then(async (result) => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: true,
             data: {
               poll_stats: { num_upvotes: 1, num_downvotes: 0, num_total: 1 }
             }
           })
 
-          expect(await countVotes(seneca)).toEqual(1)
+          assert.equal(await countVotes(seneca), 1)
 
 
           const [vote] = await seneca.entity('sys/vote')
             .list$({})
 
-          expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+          assert.partialDeepStrictEqual(vote.data$(false), {
             poll_id,
             voter_id: another_voter_id,
             voter_type,
             type: 'up',
             undone_at: null
-          }))
+          })
 
 
           return done()
@@ -1338,12 +1347,11 @@ describe('the CastVote action', () => {
     const now = new Date()
 
     beforeEach(() => {
-      jasmine.clock().install()
-      jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
     })
 
     afterEach(() => {
-      jasmine.clock().uninstall()
+      mock.timers.reset()
     })
 
 
@@ -1367,7 +1375,7 @@ describe('the CastVote action', () => {
 
     beforeEach(userUpvotesAgain)
 
-    it("undoes the user's current upvote", done => {
+    it("undoes the user's current upvote", (_t, done) => {
       const seneca_under_test = senecaUnderTest(seneca, done)
 
       const params = validParams()
@@ -1379,41 +1387,41 @@ describe('the CastVote action', () => {
 
       countVotes(seneca_under_test)
         .then(num_votes_initially => {
-          Assert.strictEqual(2, num_votes_initially)
+          assert.equal(num_votes_initially, 2)
         })
         .then(() => messageUndoVote(
           seneca_under_test,
           params
         ))
         .then(async (result) => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: true,
             data: {
               poll_stats: { num_upvotes: 0, num_downvotes: 0, num_total: 0 }
             }
           })
 
-          expect(await countVotes(seneca)).toEqual(2)
+          assert.equal(await countVotes(seneca), 2)
 
 
           const [vote, older_vote] = await seneca.entity('sys/vote')
             .list$({ sort$: { created_at: -1 } })
 
-          expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+          assert.partialDeepStrictEqual(vote.data$(false), {
             poll_id,
             voter_id,
             voter_type,
             type: 'up',
             undone_at: now
-          }))
+          })
 
-          expect(older_vote.data$(false)).toEqual(jasmine.objectContaining({
+          assert.partialDeepStrictEqual(older_vote.data$(false), {
             poll_id,
             voter_id,
             voter_type,
             type: 'up',
             undone_at: null
-          }))
+          })
 
 
           return done()
@@ -1454,12 +1462,11 @@ describe('the CastVote action', () => {
     const now = new Date()
 
     beforeEach(() => {
-      jasmine.clock().install()
-      jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
     })
 
     afterEach(() => {
-      jasmine.clock().uninstall()
+      mock.timers.reset()
     })
 
 
@@ -1483,7 +1490,7 @@ describe('the CastVote action', () => {
 
     beforeEach(userDownvotesAgain)
 
-    it("undoes the user's current downvote", done => {
+    it("undoes the user's current downvote", (_t, done) => {
       const seneca_under_test = senecaUnderTest(seneca, done)
 
       const params = validParams()
@@ -1495,41 +1502,41 @@ describe('the CastVote action', () => {
 
       countVotes(seneca_under_test)
         .then(num_votes_initially => {
-          Assert.strictEqual(2, num_votes_initially)
+          assert.equal(num_votes_initially, 2)
         })
         .then(() => messageUndoVote(
           seneca_under_test,
           params
         ))
         .then(async (result) => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: true,
             data: {
               poll_stats: { num_upvotes: 0, num_downvotes: 0, num_total: 0 }
             }
           })
 
-          expect(await countVotes(seneca)).toEqual(2)
+          assert.equal(await countVotes(seneca), 2)
 
 
           const [vote, older_vote] = await seneca.entity('sys/vote')
             .list$({ sort$: { created_at: -1 } })
 
-          expect(vote.data$(false)).toEqual(jasmine.objectContaining({
+          assert.partialDeepStrictEqual(vote.data$(false), {
             poll_id,
             voter_id,
             voter_type,
             type: 'down',
             undone_at: now
-          }))
+          })
 
-          expect(older_vote.data$(false)).toEqual(jasmine.objectContaining({
+          assert.partialDeepStrictEqual(older_vote.data$(false), {
             poll_id,
             voter_id,
             voter_type,
             type: 'down',
             undone_at: null
-          }))
+          })
 
 
           return done()
@@ -1585,12 +1592,11 @@ describe('the CastVote action', () => {
     const now = new Date()
 
     beforeEach(() => {
-      jasmine.clock().install()
-      jasmine.clock().mockDate(now)
+ mock.timers.enable({ apis: ['Date'], now })
     })
 
     afterEach(() => {
-      jasmine.clock().uninstall()
+      mock.timers.reset()
     })
 
 
@@ -1623,7 +1629,7 @@ describe('the CastVote action', () => {
 
     beforeEach(userCancelsHisVote)
 
-    it('does not "undo" previous votes of the voter', done => {
+    it('does not "undo" previous votes of the voter', (_t, done) => {
       const seneca_under_test = senecaUnderTest(seneca, done)
 
       const params = validParams()
@@ -1635,37 +1641,37 @@ describe('the CastVote action', () => {
 
       countVotes(seneca_under_test)
         .then(num_votes_initially => {
-          Assert.strictEqual(2, num_votes_initially)
+          assert.equal(num_votes_initially, 2)
         })
         .then(() => messageUndoVote(
           seneca_under_test,
           params
         ))
         .then(async (result) => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: true,
             data: {
               poll_stats: { num_upvotes: 0, num_downvotes: 0, num_total: 0 }
             }
           })
 
-          expect(await countVotes(seneca)).toEqual(2)
+          assert.equal(await countVotes(seneca), 2)
 
 
-          Assert(upvote_id, 'upvote_id')
+          assert.ok(upvote_id, 'upvote_id')
 
-          const upvote = await seneca.make('sys/vote').load$(upvote_id)
+          const upvote = await seneca.entity('sys/vote').load$(upvote_id)
 
-          Assert(upvote, 'upvote')
-          expect(upvote.undone_at).toEqual(null)
+          assert.ok(upvote, 'upvote')
+          assert.equal(upvote.undone_at, null)
 
 
-          Assert(downvote_id, 'downvote_id')
+          assert.ok(downvote_id, 'downvote_id')
 
-          const downvote = await seneca.make('sys/vote').load$(downvote_id)
+          const downvote = await seneca.entity('sys/vote').load$(downvote_id)
 
-          Assert(downvote, 'downvote')
-          expect(downvote.undone_at).toEqual(jasmine.any(Date))
+          assert.ok(downvote, 'downvote')
+          assert.ok(isDate(downvote.undone_at))
 
 
           return done()
@@ -1706,12 +1712,12 @@ describe('the CastVote action', () => {
     }
 
     async function userCancelsHisVote() {
-      Assert(downvote_id, 'downvote_id')
+      assert.ok(downvote_id, 'downvote_id')
 
       const downvote = await seneca.entity('sys/vote')
         .load$(downvote_id)
 
-      Assert(downvote, 'downvote')
+      assert.ok(downvote, 'downvote')
 
       await downvote
         .data$({ undone_at: new Date() })
@@ -1720,8 +1726,8 @@ describe('the CastVote action', () => {
   })
 
   async function clearStore(seneca) {
-    await seneca.make('sys/vote').remove$({ all$: true })
-    await seneca.make('sys/poll').remove$({ all$: true })
+    await seneca.entity('sys/vote').remove$({ all$: true })
+    await seneca.entity('sys/poll').remove$({ all$: true })
   }
 
   async function countEntities(entity) {
@@ -1736,4 +1742,3 @@ describe('the CastVote action', () => {
     return countEntities(seneca.entity('sys/poll'))
   }
 })
-

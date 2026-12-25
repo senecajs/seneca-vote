@@ -1,50 +1,35 @@
-const Seneca = require('seneca')
-const { Joi } = Seneca.util
 const makeGetPoll = require('./lib/get_poll_msg')
 const makeOpenPoll = require('./lib/open_poll_msg')
 const makeCastVote = require('./lib/cast_vote_msg')
 const Shapes = require('./lib/shapes')
 
-const seneca_vote = async function seneca_vote(options = {}) {
+const seneca_vote = function seneca_vote(options = {}) {
   const seneca = this
+  const { valid } = seneca
 
-  seneca.add('sys:vote,open:poll', makeOpenPoll(options))
-  seneca.add('sys:vote,get:poll', makeGetPoll(options))
-  seneca.add('sys:vote,vote:*', makeCastVote(options))
+  seneca.add('sys:vote,open:poll', makeOpenPoll(options, valid))
+  seneca.add('sys:vote,get:poll', makeGetPoll(options, valid))
+  seneca.add('sys:vote,vote:*', makeCastVote(options, valid))
 }
 
 module.exports = seneca_vote
 
-const {
-  voteKindSchema: voteKind,
-  voteCodeSchema: voteCode,
-  entityNameSchema: entityName,
-} = Shapes
+module.exports.defaults = ({ valid }) => ({
+  allow_negative_num_total_votes: Shapes.flag(valid, false),
 
-module.exports.defaults = {
-  allow_negative_num_total_votes: Joi.boolean().default(false).optional(),
-
-  dependents: Joi.object()
-    .pattern(
-      voteKind(Joi),
-
-      Joi.object().pattern(
-        voteCode(Joi),
-
-        Joi.object({
-          totals: Joi.object()
-            .pattern(
-              entityName(Joi),
-              Joi.object({
-                field: Joi.string().trim().min(1).max(64).required(),
-              })
-            )
-            .required(),
-        })
-      )
-    )
-    .optional(),
-}
+  // By vote kind, vote code and entity name: the field of the entity that
+  // the poll rating is saved to.
+  dependents: valid.Skip(
+    Shapes.byName(
+      valid,
+      Shapes.byName(valid, {
+        totals: valid.Required(
+          Shapes.byName(valid, { field: Shapes.fieldNameSchema(valid) }),
+        ),
+      }),
+    ),
+  ),
+})
 
 module.exports.errors = {
   not_found: '<%=what%> not found',

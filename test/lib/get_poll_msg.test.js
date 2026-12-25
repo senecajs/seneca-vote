@@ -1,7 +1,7 @@
-const Assert = require('assert-plus')
+const { describe, it, beforeEach } = require('node:test')
+const assert = require('node:assert/strict')
 const Seneca = require('seneca')
-const Entities = require('seneca-entity')
-const SenecaPromisify = require('seneca-promisify')
+const Entities = require('@seneca/entity')
 const VotePlugin = require('../../')
 
 describe('the GetPoll action', () => {
@@ -10,7 +10,6 @@ describe('the GetPoll action', () => {
   beforeEach(() => {
     seneca = Seneca({ log: 'test' })
       .use(Entities)
-      .use(SenecaPromisify)
       .use(VotePlugin)
   })
 
@@ -23,14 +22,14 @@ describe('the GetPoll action', () => {
   }
 
   describe('when the poll id parameter is missing from the message', () => {
-    it('responds with a validation error', done => {
+    it('responds with a validation error', (_t, done) => {
       messageGetPoll(
         senecaUnderTest(seneca, done),
 
         {}
       )
         .then(result => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: false,
             why: 'invalid-field',
             details: {
@@ -46,14 +45,14 @@ describe('the GetPoll action', () => {
   })
 
   describe('when the poll does not exist', () => {
-    it('responds with an error', done => {
+    it('responds with an error', (_t, done) => {
       messageGetPoll(
         senecaUnderTest(seneca, done),
 
         { poll_id: 'abcd' }
       )
         .then(result => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: false,
             why: 'not-found',
             details: {
@@ -89,14 +88,14 @@ describe('the GetPoll action', () => {
       poll_id = poll.id
     })
 
-    it('responds with poll-related info', done => {
+    it('responds with poll-related info', (_t, done) => {
       messageGetPoll(
         senecaUnderTest(seneca, done),
 
         { poll_id }
       )
         .then(result => {
-          expect(result).toEqual({
+          assert.deepEqual(result, {
             ok: true,
             data: {
               poll: {
@@ -114,4 +113,3 @@ describe('the GetPoll action', () => {
     })
   })
 })
-

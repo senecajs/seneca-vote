@@ -1,14 +1,23 @@
-const Assert = require('assert-plus')
-const moment = require('moment')
+const assert = require('node:assert/strict')
+const { randomBytes } = require('node:crypto')
+const { isDate } = require('node:util').types
 
 class TestHelpers {
   static yesterday(date = new Date()) {
-    Assert.date(date, 'date')
-    return moment(date).subtract(1, 'day').toDate()
+    assert.ok(isDate(date), 'date')
+
+    const day_before = new Date(date)
+    day_before.setDate(day_before.getDate() - 1)
+
+    return day_before
   }
 
   static now() {
-    return moment().toDate()
+    return new Date()
+  }
+
+  static randomId() {
+    return randomBytes(4).toString('hex')
   }
 }
 

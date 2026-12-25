@@ -1,12 +1,17 @@
+const { describe, it } = require('node:test')
+const assert = require('node:assert/strict')
+const Seneca = require('seneca')
 const Reply = require('../../lib/reply')
 const { ValidationError } = require('../../lib/errors')
+
+const replies = new Reply(Seneca.valid)
 
 describe('invalidFieldOfValidationError', () => {
   it('can handle validation errors with empty details', () => {
     const err = new ValidationError()
-    const result = Reply.invalidFieldOfValidationError(err)
+    const result = replies.invalidFieldOfValidationError(err)
 
-    expect({
+    assert.deepEqual(result, {
       ok: false,
       why: 'invalid-field',
       details: { path: [], why_exactly: '' }
@@ -23,9 +28,9 @@ describe('invalidFieldOfValidationError', () => {
       }
     )
 
-    const result = Reply.invalidFieldOfValidationError(err)
+    const result = replies.invalidFieldOfValidationError(err)
 
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       ok: false,
       why: 'invalid-field',
       details: { path: ['foo', 'baz'], why_exactly: 'base' }
@@ -42,9 +47,9 @@ describe('invalidFieldOfValidationError', () => {
       }
     )
 
-    const result = Reply.invalidFieldOfValidationError(err)
+    const result = replies.invalidFieldOfValidationError(err)
 
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       ok: false,
       why: 'invalid-field',
       details: { path: [], why_exactly: 'base' }
@@ -61,9 +66,9 @@ describe('invalidFieldOfValidationError', () => {
       }
     )
 
-    const result = Reply.invalidFieldOfValidationError(err)
+    const result = replies.invalidFieldOfValidationError(err)
 
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       ok: false,
       why: 'invalid-field',
       details: { path: ['foo', 'baz'], why_exactly: '' }
@@ -73,28 +78,27 @@ describe('invalidFieldOfValidationError', () => {
 
 describe('notFound', () => {
   it('can handle missing details', () => {
-    const result = Reply.notFound()
+    const result = replies.notFound()
 
-    expect(result).toEqual({ ok: false, why: 'not-found' })
+    assert.deepEqual(result, { ok: false, why: 'not-found' })
   })
 })
 
 describe('invalidField', () => {
   it('can handle missing details', () => {
-    const result = Reply.invalidField({})
+    const result = replies.invalidField({})
 
-    expect(result).toEqual({ ok: false, why: 'invalid-field' })
+    assert.deepEqual(result, { ok: false, why: 'invalid-field' })
   })
 })
 
 describe('handleAppError', () => {
-  it('passes forward unhandled errors', done => {
+  it('passes forward unhandled errors', (_t, done) => {
     const some_error = new Error()
 
-    return Reply.handleAppError(some_error, err => {
-      expect(err).toEqual(some_error)
+    return replies.handleAppError(some_error, err => {
+      assert.equal(err, some_error)
       return done()
     })
   })
 })
-
